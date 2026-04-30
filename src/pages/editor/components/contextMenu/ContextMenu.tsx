@@ -157,9 +157,16 @@ function ContextMenu(props: IProps) {
       return;
     }
 
+    if (!editor.pageData || !editor.pageData.layers) {
+      Toast.info('没有找到文字元素');
+      return;
+    }
+
     const textLayers: TextLayer[] = [];
     const findAllLayers = (layers: BaseLayer[]) => {
+      if (!layers || !Array.isArray(layers)) return;
       layers.forEach(layer => {
+        if (!layer) return;
         if (layer.type === 'text') {
           textLayers.push(layer as TextLayer);
         }
@@ -170,6 +177,11 @@ function ContextMenu(props: IProps) {
     };
     findAllLayers(editor.pageData.layers);
 
+    console.log('查找文字元素，找到数量:', textLayers.length, '查找内容:', findText);
+    textLayers.forEach((layer, index) => {
+      console.log(`文字元素 ${index}:`, layer.text);
+    });
+
     if (textLayers.length === 0) {
       Toast.info('没有找到文字元素');
       return;
@@ -178,13 +190,15 @@ function ContextMenu(props: IProps) {
     let replaceCount = 0;
     const flags = matchCase ? 'g' : 'gi';
     const searchPattern = matchWholeWord ? `\\b${findText}\\b` : findText;
-    const regex = new RegExp(searchPattern, flags);
 
     textLayers.forEach(layer => {
-      if (layer.text && regex.test(layer.text)) {
-        layer.text = layer.text.replace(regex, replaceText);
-        layer._dirty = util.randomID();
-        replaceCount++;
+      if (layer.text && layer.text.includes(findText)) {
+        const regex = new RegExp(searchPattern, flags);
+        if (regex.test(layer.text)) {
+          layer.text = layer.text.replace(regex, replaceText);
+          layer._dirty = util.randomID();
+          replaceCount++;
+        }
       }
     });
 
@@ -282,22 +296,24 @@ function ContextMenu(props: IProps) {
   let ungroup = null;
   let replaceImageItem = null;
 
-  if (editor.selectedElementIds.length > 1) {
+  const layersToUse = contextMenuLayers.length > 0 ? contextMenuLayers : editor.getElementDataByIds([...editor.selectedElementIds]);
+
+  if (layersToUse.length > 1) {
     group = {
       id: 'group',
       name: '组合',
       extra: 'Ctrl + G',
     };
-  } else {
-    const layer = editor.getElementData() as GroupLayer;
-    if (layer && layer.type === 'group') {
+  } else if (layersToUse.length === 1) {
+    const layer = layersToUse[0];
+    if (layer.type === 'group') {
       ungroup = {
         id: 'ungroup',
         name: '解除组合',
         extra: 'Ctrl + Shift + G',
       };
     }
-    if (layer && layer.type === 'image') {
+    if (layer.type === 'image') {
       replaceImageItem = {
         id: 'replaceImage',
         name: '替换图片',

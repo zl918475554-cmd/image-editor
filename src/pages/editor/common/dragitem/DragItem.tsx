@@ -17,15 +17,52 @@ export default function DragItem(props: IProps) {
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
   const findImageLayerAtPosition = (x: number, y: number): ImageLayer | null => {
-    const { scaleX, scaleY, x: appx, y: appy } = editor.store.app;
-    const findInLayers = (layers: BaseLayer[]): ImageLayer | null => {
+    if (!editor.store || !editor.pageData || !editor.pageData.layers) {
+      return null;
+    }
+
+    const getWorldPosition = (
+      layer: BaseLayer,
+      parentLayers: BaseLayer[]
+    ): { x: number; y: number; rotation: number } => {
+      let worldX = layer.x;
+      let worldY = layer.y;
+      let totalRotation = layer.rotation || 0;
+
+      for (let i = parentLayers.length - 1; i >= 0; i--) {
+        const parent = parentLayers[i];
+        const parentRotation = parent.rotation || 0;
+        const rad = (parentRotation * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+
+        const rotatedX = worldX * cos - worldY * sin;
+        const rotatedY = worldX * sin + worldY * cos;
+
+        worldX = rotatedX + parent.x;
+        worldY = rotatedY + parent.y;
+        totalRotation += parentRotation;
+      }
+
+      return { x: worldX, y: worldY, rotation: totalRotation };
+    };
+
+    const findInLayers = (
+      layers: BaseLayer[],
+      parentLayers: BaseLayer[] = []
+    ): ImageLayer | null => {
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i];
-        if (layer._hide || layer._lock) continue;
+        if (!layer || layer._hide || layer._lock) continue;
 
         if (layer.type === 'image') {
           const imgLayer = layer as ImageLayer;
-          const { x: layerX, y: layerY, width, height, rotation } = imgLayer;
+          const { x: layerX, y: layerY, width, height, rotation: layerRotation } = imgLayer;
+
+          const { x: worldX, y: worldY, rotation: worldRotation } = getWorldPosition(
+            imgLayer,
+            parentLayers
+          );
 
           const isPointInRect = (
             px: number, py: number,
@@ -51,13 +88,23 @@ export default function DragItem(props: IProps) {
             );
           };
 
-          if (isPointInRect(x, y, layerX, layerY, width, height, rotation || 0)) {
+          console.log('拖拽碰撞检测:', {
+            mouseX: x,
+            mouseY: y,
+            layerX: worldX,
+            layerY: worldY,
+            width,
+            height,
+            rotation: worldRotation,
+          });
+
+          if (isPointInRect(x, y, worldX, worldY, width, height, worldRotation || 0)) {
             return imgLayer;
           }
         }
 
-        if ((layer as GroupLayer).childs) {
-          const found = findInLayers((layer as GroupLayer).childs);
+        if ((layer as GroupLayer).childs && (layer as GroupLayer).childs.length > 0) {
+          const found = findInLayers((layer as GroupLayer).childs, [...parentLayers, layer]);
           if (found) return found;
         }
       }
@@ -148,16 +195,34 @@ export default function DragItem(props: IProps) {
       }
       tempPos = null;
 
+      if (!editor.store || !editor.store.app) {
+        console.log('editor.store 或 editor.store.app 未初始化');
+        return;
+      }
+
       const offset = $('#h5dsCanvasOuter').offset();
+      if (!offset) {
+        console.log('无法获取 #h5dsCanvasOuter 的偏移量');
+        return;
+      }
+
       const { x: appx, y: appy, scaleX, scaleY } = editor.store.app;
       const dropPos = {
         x: (pos.x - offset.left - appx) / scaleX,
         y: (pos.y - offset.top - appy) / scaleY,
       };
 
+      console.log('拖拽结束，位置:', {
+        screenX: pos.x,
+        screenY: pos.y,
+        canvasX: dropPos.x,
+        canvasY: dropPos.y,
+      });
+
       if (d.type === 'image') {
         const targetImageLayer = findImageLayerAtPosition(dropPos.x, dropPos.y);
         if (targetImageLayer) {
+          console.log('找到目标图片元素:', targetImageLayer);
           const replaceMode: 'keepRatio' | 'fitContainer' = 'keepRatio';
           const layer = await replaceImageLayer(targetImageLayer, d, replaceMode);
           if (layer) {
