@@ -17,6 +17,7 @@ function ImageComp(props: LayerProps) {
   const isDrawingRef = useRef(false);
   const currentPathRef = useRef<MosaicPath | null>(null);
   const originalEditableRef = useRef(props.isChild ? false : true);
+  const isMosaicActiveRef = useRef(false);
   
   const [imgBox, imgUI] = useMemo<[Box, Image]>(() => {
     const box = new Box({
@@ -244,8 +245,8 @@ function ImageComp(props: LayerProps) {
     };
   };
 
-  const getLocalCoords = (e: PointerEvent): { x: number; y: number } | null => {
-    const world = imgBox.getWorldPointByClient({ x: e.clientX, y: e.clientY });
+  const getLocalCoordsFromClient = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    const world = imgBox.getWorldPointByClient({ x: clientX, y: clientY });
     if (!world) return null;
     
     const local = imgBox.getLocalPoint(world);
@@ -264,14 +265,22 @@ function ImageComp(props: LayerProps) {
     return { x, y };
   };
 
-  const handlePointerDown = async (e: PointerEvent) => {
-    if (!editor.mosaicToolActive) return;
-    if (editor.selectedElementIds.length !== 1 || editor.selectedElementIds[0] !== layer.id) return;
+  const isCurrentLayerActive = () => {
+    return (
+      isMosaicActiveRef.current &&
+      editor.selectedElementIds.length === 1 &&
+      editor.selectedElementIds[0] === layer.id
+    );
+  };
+
+  const handleNativeMouseDown = async (e: MouseEvent) => {
+    if (!isCurrentLayerActive()) return;
     
-    e.stop();
     e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
     
-    const coords = getLocalCoords(e);
+    const coords = getLocalCoordsFromClient(e.clientX, e.clientY);
     if (!coords) return;
     
     const url = props.store.setURL(layer.url);
@@ -299,13 +308,14 @@ function ImageComp(props: LayerProps) {
     updateImageFromCanvas();
   };
 
-  const handlePointerMove = (e: PointerEvent) => {
+  const handleNativeMouseMove = (e: MouseEvent) => {
     if (!isDrawingRef.current || !currentPathRef.current) return;
     
-    e.stop();
     e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
     
-    const coords = getLocalCoords(e);
+    const coords = getLocalCoordsFromClient(e.clientX, e.clientY);
     if (!coords) return;
     
     const lastPoint = currentPathRef.current.points[currentPathRef.current.points.length - 1];
@@ -331,11 +341,12 @@ function ImageComp(props: LayerProps) {
     }
   };
 
-  const handlePointerUp = (e: PointerEvent) => {
+  const handleNativeMouseUp = (e: MouseEvent) => {
     if (!isDrawingRef.current || !currentPathRef.current) return;
     
-    e.stop();
     e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
     
     isDrawingRef.current = false;
     
@@ -430,19 +441,8 @@ function ImageComp(props: LayerProps) {
   ]);
 
   useEffect(() => {
-    imgBox.on(PointerEvent.DOWN, handlePointerDown, { capture: true });
-    imgBox.on(PointerEvent.MOVE, handlePointerMove, { capture: true });
-    imgBox.on(PointerEvent.UP, handlePointerUp, { capture: true });
-    
-    return () => {
-      imgBox.off(PointerEvent.DOWN, handlePointerDown);
-      imgBox.off(PointerEvent.MOVE, handlePointerMove);
-      imgBox.off(PointerEvent.UP, handlePointerUp);
-    };
-  }, []);
-
-  useEffect(() => {
     const isMosaicActive = editor.mosaicToolActive && editor.selectedElementIds[0] === layer.id;
+    isMosaicActiveRef.current = isMosaicActive;
     
     if (isMosaicActive) {
       imgBox.editable = false;
@@ -452,6 +452,36 @@ function ImageComp(props: LayerProps) {
       imgBox.cursor = 'default';
     }
   }, [editor.mosaicToolActive, editor.selectedElementIds]);
+
+  useEffect(() => {
+    const handleMouseDownWrapper = (e: MouseEvent) => {
+      if (isCurrentLayerActive()) {
+        handleNativeMouseDown(e);
+      }
+    };
+    
+    const handleMouseMoveWrapper = (e: MouseEvent) => {
+      if (isCurrentLayerActive()) {
+        handleNativeMouseMove(e);
+      }
+    };
+    
+    const handleMouseUpWrapper = (e: MouseEvent) => {
+      if (isCurrentLayerActive()) {
+        handleNativeMouseUp(e);
+      }
+    };
+    
+    document.addEventListener('mousedown', handleMouseDownWrapper, true);
+    document.addEventListener('mousemove', handleMouseMoveWrapper, true);
+    document.addEventListener('mouseup', handleMouseUpWrapper, true);
+    
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDownWrapper, true);
+      document.removeEventListener('mousemove', handleMouseMoveWrapper, true);
+      document.removeEventListener('mouseup', handleMouseUpWrapper, true);
+    };
+  }, []);
 
   useEffect(() => {
     props.store.controlScaleFuns[layer.id] = () => {
