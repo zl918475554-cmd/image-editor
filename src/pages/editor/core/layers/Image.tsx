@@ -16,6 +16,7 @@ function ImageComp(props: LayerProps) {
   const originalImageDataRef = useRef<ImageData | null>(null);
   const isDrawingRef = useRef(false);
   const currentPathRef = useRef<MosaicPath | null>(null);
+  const originalEditableRef = useRef(props.isChild ? false : true);
   
   const [imgBox, imgUI] = useMemo<[Box, Image]>(() => {
     const box = new Box({
@@ -243,7 +244,7 @@ function ImageComp(props: LayerProps) {
     };
   };
 
-  const getLocalCoords = (e: PointerEvent | DragEvent): { x: number; y: number } | null => {
+  const getLocalCoords = (e: PointerEvent): { x: number; y: number } | null => {
     const world = imgBox.getWorldPointByClient({ x: e.clientX, y: e.clientY });
     if (!world) return null;
     
@@ -429,9 +430,9 @@ function ImageComp(props: LayerProps) {
   ]);
 
   useEffect(() => {
-    imgBox.on(PointerEvent.DOWN, handlePointerDown);
-    imgBox.on(PointerEvent.MOVE, handlePointerMove);
-    imgBox.on(PointerEvent.UP, handlePointerUp);
+    imgBox.on(PointerEvent.DOWN, handlePointerDown, { capture: true });
+    imgBox.on(PointerEvent.MOVE, handlePointerMove, { capture: true });
+    imgBox.on(PointerEvent.UP, handlePointerUp, { capture: true });
     
     return () => {
       imgBox.off(PointerEvent.DOWN, handlePointerDown);
@@ -441,9 +442,13 @@ function ImageComp(props: LayerProps) {
   }, []);
 
   useEffect(() => {
-    if (editor.mosaicToolActive && editor.selectedElementIds[0] === layer.id) {
+    const isMosaicActive = editor.mosaicToolActive && editor.selectedElementIds[0] === layer.id;
+    
+    if (isMosaicActive) {
+      imgBox.editable = false;
       imgBox.cursor = 'crosshair';
     } else {
+      imgBox.editable = originalEditableRef.current;
       imgBox.cursor = 'default';
     }
   }, [editor.mosaicToolActive, editor.selectedElementIds]);
