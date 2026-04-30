@@ -17,8 +17,10 @@ import {
   Copy,
   PreviewCloseOne,
   Cutting,
+  Magic,
 } from '@icon-park/react';
 import CropperImage from './CropperImage';
+import SmartCrop from '../smart-crop';
 import { GroupLayer, ImageLayer } from '@pages/editor/core/types/data';
 
 export interface IProps {}
@@ -35,6 +37,7 @@ function FlipXY(props: IProps) {
     <Item title="快捷操作">
       {/* <div>边框，阴影，裁剪、图层、下移、上移、置顶、置底</div> */}
       <div className={styles.position}>
+        {(elementData as any).type === 'image' && <SmartCrop />}
         {(elementData as any).type === 'image' && <CropperImage />}
         <Tooltip content="水平翻转">
           <a

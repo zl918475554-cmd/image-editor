@@ -1,0 +1,229 @@
+.smartCropModal {
+  :global {
+    .semi-modal-content {
+      display: flex;
+      flex-direction: column;
+      max-height: 90vh;
+    }
+    .semi-modal-body {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+  }
+}
+
+.cropperContainer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.aspectRatios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: var(--semi-color-fill-0);
+  border-radius: 8px;
+
+  .ratioBtn {
+    padding: 6px 16px;
+    border: 1px solid var(--semi-color-border);
+    border-radius: 6px;
+    background: var(--semi-color-bg-0);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 13px;
+    color: var(--semi-color-text-0);
+
+    &:hover {
+      border-color: var(--semi-color-primary);
+    }
+
+    &.active {
+      background: var(--semi-color-primary-light-default);
+      border-color: var(--semi-color-primary);
+      color: var(--semi-color-primary);
+    }
+
+    &.free {
+      background: var(--semi-color-warning-light-default);
+      border-color: var(--semi-color-warning);
+    }
+  }
+}
+
+.cropperWrapper {
+  flex: 1;
+  min-height: 300px;
+  background: #1a1a1a;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+
+  :global {
+    .cropper-container {
+      max-height: 100%;
+    }
+    .cropper-canvas {
+      max-height: 100%;
+    }
+  }
+}
+
+.previewSection {
+  margin-top: 16px;
+  padding: 16px;
+  background: var(--semi-color-fill-0);
+  border-radius: 8px;
+
+  .previewTitle {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--semi-color-text-0);
+    margin-bottom: 12px;
+  }
+
+  .previewContainer {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+
+    .previewBox {
+      flex-shrink: 0;
+      background: repeating-conic-gradient(#2d2d2d 0 25%, #1a1a1a 0 50%) 0 0 / 20px 20px;
+      border: 1px solid var(--semi-color-border);
+      overflow: hidden;
+
+      img {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+    }
+
+    .previewInfo {
+      flex: 1;
+      min-width: 0;
+
+      .infoRow {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: var(--semi-color-text-1);
+
+        .label {
+          width: 80px;
+          flex-shrink: 0;
+        }
+
+        .value {
+          color: var(--semi-color-text-0);
+          font-weight: 500;
+        }
+      }
+    }
+  }
+}
+
+.controlsSection {
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--semi-color-fill-0);
+  border-radius: 8px;
+
+  .controlGroup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    .controlItem {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .controlLabel {
+        font-size: 13px;
+        color: var(--semi-color-text-1);
+        white-space: nowrap;
+      }
+
+      :global {
+        .semi-slider {
+          width: 120px;
+        }
+        .semi-input-number {
+          width: 80px;
+        }
+      }
+    }
+
+    .controlBtn {
+      padding: 6px 12px;
+      border: 1px solid var(--semi-color-border);
+      border-radius: 6px;
+      background: var(--semi-color-bg-0);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 13px;
+      color: var(--semi-color-text-0);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+
+      &:hover {
+        border-color: var(--semi-color-primary);
+        background: var(--semi-color-primary-light-hover);
+      }
+    }
+  }
+}
+
+.footerBtns {
+  padding: 16px 0 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.loadingOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+  z-index: 10;
+
+  .loadingText {
+    margin-top: 12px;
+  }
+}
+
+.smartIndicator {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  background: var(--semi-color-success-light-default);
+  border: 1px solid var(--semi-color-success);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--semi-color-success);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

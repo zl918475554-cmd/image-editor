@@ -18,6 +18,7 @@ import Blur from './blur';
 import Radius from './radius';
 import Border from './border';
 import SvgColors from './svg-colors';
+import SmartCrop from './smart-crop';
 
 export {
   Border,
@@ -40,4 +41,5 @@ export {
   Colour,
   SvgColors,
   Strength,
+  SmartCrop,
 };
