@@ -1,15 +1,22 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Leafer, Box, Image, Rect } from 'leafer-ui';
+import { Box, Image, PointerEvent } from 'leafer-ui';
 import { LayerProps } from '../types/helper';
-import { ImageLayer } from '../types/data';
+import { ImageLayer, MosaicPath, MosaicPoint } from '../types/data';
 import useLayerBaseStyle from '../hooks/useLayerBaseStyle';
 import type { IImagePaint } from '@leafer-ui/interface';
 import { getFileExtension } from '../tools/utils';
 import { utils } from '../tools';
+import { editor } from '@stores/editor';
+import { observer } from 'mobx-react';
 
-export default function ImageComp(props: LayerProps) {
+function ImageComp(props: LayerProps) {
   const layer = props.layer as ImageLayer;
   const svgstr = useRef('');
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const originalImageDataRef = useRef<ImageData | null>(null);
+  const isDrawingRef = useRef(false);
+  const currentPathRef = useRef<MosaicPath | null>(null);
+  
   const [imgBox, imgUI] = useMemo<[Box, Image]>(() => {
     const box = new Box({
       editable: props.isChild ? false : true,
@@ -23,17 +30,14 @@ export default function ImageComp(props: LayerProps) {
       hoverStyle: {
         stroke: '#000',
       },
-      // overflow: 'hide',
     });
     box.id = layer.id;
     box.zIndex = props.zIndex;
     const img = new Image({
-      // url: layer.url,
       fill: {
         type: 'image',
         mode: 'clip',
         url: props.store.setURL(layer.url),
-        // scale: { x: 1, y: 1 },
       },
       around: 'center',
       x: layer.width / 2,
@@ -52,15 +56,12 @@ export default function ImageComp(props: LayerProps) {
     return [box, img];
   }, []);
 
-  // 公共use
   useLayerBaseStyle(layer, imgBox as any, props.store, props.zIndex);
 
   const replaceColor = (txt: string) => {
     if (!layer.svgColorType) {
       layer.svgColorType = 'more';
     }
-    console.log('layer.svgColorType', layer.svgColorType, layer.svgColors);
-    // 替换颜色
     if (layer.svgColorType === 'one') {
       if (layer.svgColors && layer.svgColors[0]) {
         txt = utils.replaceSveColor(txt, layer.svgColors[0] || '#000000');
@@ -73,7 +74,6 @@ export default function ImageComp(props: LayerProps) {
     return 'data:image/svg+xml,' + encodeURIComponent(txt);
   };
 
-  // 如果是svg，需要解析数据结构
   const svgHTML = async (url: string) => {
     const ext = getFileExtension(url);
     if (svgstr.current) {
@@ -85,7 +85,6 @@ export default function ImageComp(props: LayerProps) {
           if (response.ok) {
             const txt = await response.text();
             svgstr.current = txt;
-            console.log('首次加载svg', txt);
             return replaceColor(txt);
           }
           throw new Error('Network response was not ok.');
@@ -98,9 +97,296 @@ export default function ImageComp(props: LayerProps) {
     }
   };
 
+  const createCanvas = () => {
+    if (!canvasRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = layer.width;
+      canvas.height = layer.height;
+      canvasRef.current = canvas;
+    }
+    return canvasRef.current;
+  };
+
+  const loadImageToCanvas = async (url: string): Promise<boolean> => {
+    const canvas = createCanvas();
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+
+    return new Promise((resolve) => {
+      const img = new window.Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const { x, y, width, height } = layer.cropSize || {
+          x: 0,
+          y: 0,
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+        };
+        
+        canvas.width = layer.width;
+        canvas.height = layer.height;
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(
+          img,
+          x, y, width, height,
+          0, 0, layer.width, layer.height
+        );
+        
+        if (!originalImageDataRef.current) {
+          originalImageDataRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        }
+        
+        resolve(true);
+      };
+      img.onerror = () => {
+        resolve(false);
+      };
+      img.src = url;
+    });
+  };
+
+  const applyMosaicToCanvas = (
+    centerX: number,
+    centerY: number,
+    brushSize: number,
+    blockSize: number,
+    isErase: boolean
+  ) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const radius = brushSize / 2;
+    
+    if (isErase && originalImageDataRef.current) {
+      const originalData = originalImageDataRef.current;
+      const currentData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (dx * dx + dy * dy <= radius * radius) {
+            const px = Math.floor(centerX + dx);
+            const py = Math.floor(centerY + dy);
+            
+            if (px >= 0 && px < canvas.width && py >= 0 && py < canvas.height) {
+              const idx = (py * canvas.width + px) * 4;
+              currentData.data[idx] = originalData.data[idx];
+              currentData.data[idx + 1] = originalData.data[idx + 1];
+              currentData.data[idx + 2] = originalData.data[idx + 2];
+              currentData.data[idx + 3] = originalData.data[idx + 3];
+            }
+          }
+        }
+      }
+      
+      ctx.putImageData(currentData, 0, 0);
+    } else {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (dx * dx + dy * dy <= radius * radius) {
+            const px = Math.floor(centerX + dx);
+            const py = Math.floor(centerY + dy);
+            
+            if (px >= 0 && px < canvas.width && py >= 0 && py < canvas.height) {
+              const blockX = Math.floor(px / blockSize) * blockSize;
+              const blockY = Math.floor(py / blockSize) * blockSize;
+              
+              let r = 0, g = 0, b = 0, a = 0, count = 0;
+              
+              for (let by = 0; by < blockSize && blockY + by < canvas.height; by++) {
+                for (let bx = 0; bx < blockSize && blockX + bx < canvas.width; bx++) {
+                  const bidx = ((blockY + by) * canvas.width + (blockX + bx)) * 4;
+                  r += data[bidx];
+                  g += data[bidx + 1];
+                  b += data[bidx + 2];
+                  a += data[bidx + 3];
+                  count++;
+                }
+              }
+              
+              if (count > 0) {
+                r = Math.floor(r / count);
+                g = Math.floor(g / count);
+                b = Math.floor(b / count);
+                a = Math.floor(a / count);
+              }
+              
+              const idx = (py * canvas.width + px) * 4;
+              data[idx] = r;
+              data[idx + 1] = g;
+              data[idx + 2] = b;
+              data[idx + 3] = a;
+            }
+          }
+        }
+      }
+      
+      ctx.putImageData(imageData, 0, 0);
+    }
+  };
+
+  const updateImageFromCanvas = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const dataUrl = canvas.toDataURL('image/png');
+    (imgUI.fill as IImagePaint) = {
+      url: dataUrl,
+      type: 'image',
+      mode: 'clip',
+    };
+  };
+
+  const getLocalCoords = (e: PointerEvent | DragEvent): { x: number; y: number } | null => {
+    const world = imgBox.getWorldPointByClient({ x: e.clientX, y: e.clientY });
+    if (!world) return null;
+    
+    const local = imgBox.getLocalPoint(world);
+    if (!local) return null;
+    
+    let x = local.x + layer.width / 2;
+    let y = local.y + layer.height / 2;
+    
+    if (layer.flipx) {
+      x = layer.width - x;
+    }
+    if (layer.flipy) {
+      y = layer.height - y;
+    }
+    
+    return { x, y };
+  };
+
+  const handlePointerDown = async (e: PointerEvent) => {
+    if (!editor.mosaicToolActive) return;
+    if (editor.selectedElementIds.length !== 1 || editor.selectedElementIds[0] !== layer.id) return;
+    
+    e.stop();
+    e.preventDefault();
+    
+    const coords = getLocalCoords(e);
+    if (!coords) return;
+    
+    const url = props.store.setURL(layer.url);
+    await loadImageToCanvas(url);
+    
+    if (layer.mosaicPaths && layer.mosaicPaths.length > 0 && !originalImageDataRef.current) {
+      applyAllMosaicPaths();
+    }
+    
+    isDrawingRef.current = true;
+    
+    const brushSize = layer.mosaicBrushSize || 20;
+    const blockSize = layer.mosaicBlockSize || 10;
+    const isErase = editor.mosaicEraseMode;
+    
+    currentPathRef.current = {
+      id: utils.createID(),
+      points: [{ x: coords.x, y: coords.y }],
+      brushSize,
+      blockSize,
+      isErase,
+    };
+    
+    applyMosaicToCanvas(coords.x, coords.y, brushSize, blockSize, isErase);
+    updateImageFromCanvas();
+  };
+
+  const handlePointerMove = (e: PointerEvent) => {
+    if (!isDrawingRef.current || !currentPathRef.current) return;
+    
+    e.stop();
+    e.preventDefault();
+    
+    const coords = getLocalCoords(e);
+    if (!coords) return;
+    
+    const lastPoint = currentPathRef.current.points[currentPathRef.current.points.length - 1];
+    const dist = Math.sqrt(Math.pow(coords.x - lastPoint.x, 2) + Math.pow(coords.y - lastPoint.y, 2));
+    
+    if (dist > 2) {
+      const steps = Math.ceil(dist / 2);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const interpX = lastPoint.x + (coords.x - lastPoint.x) * t;
+        const interpY = lastPoint.y + (coords.y - lastPoint.y) * t;
+        
+        currentPathRef.current.points.push({ x: interpX, y: interpY });
+        applyMosaicToCanvas(
+          interpX,
+          interpY,
+          currentPathRef.current.brushSize,
+          currentPathRef.current.blockSize,
+          currentPathRef.current.isErase
+        );
+      }
+      updateImageFromCanvas();
+    }
+  };
+
+  const handlePointerUp = (e: PointerEvent) => {
+    if (!isDrawingRef.current || !currentPathRef.current) return;
+    
+    e.stop();
+    e.preventDefault();
+    
+    isDrawingRef.current = false;
+    
+    if (currentPathRef.current.points.length > 0) {
+      if (!layer.mosaicPaths) {
+        layer.mosaicPaths = [];
+      }
+      layer.mosaicPaths.push(currentPathRef.current);
+      
+      layer._dirty = layer._dirty + '1';
+      
+      editor.record({
+        type: 'update',
+        desc: currentPathRef.current.isErase ? '擦除马赛克' : '涂抹马赛克',
+      });
+    }
+    
+    currentPathRef.current = null;
+  };
+
+  const applyAllMosaicPaths = () => {
+    if (!layer.mosaicPaths || layer.mosaicPaths.length === 0) return;
+    
+    const canvas = canvasRef.current;
+    if (!canvas || !originalImageDataRef.current) return;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    ctx.putImageData(originalImageDataRef.current, 0, 0);
+    
+    layer.mosaicPaths.forEach(path => {
+      path.points.forEach(point => {
+        applyMosaicToCanvas(point.x, point.y, path.brushSize, path.blockSize, path.isErase);
+      });
+    });
+    
+    updateImageFromCanvas();
+  };
+
   useEffect(() => {
     const url = props.store.setURL(layer.url);
     svgHTML(url).then(u => {
+      const { x, y, width, height } = layer.cropSize || {
+        x: 0,
+        y: 0,
+        width: layer.naturalWidth,
+        height: layer.naturalHeight,
+      };
+      const scaleX = layer.width / width;
+      const scaleY = layer.height / height;
+
       (imgUI.fill as IImagePaint) = {
         url: u || '',
         type: 'image',
@@ -110,25 +396,14 @@ export default function ImageComp(props: LayerProps) {
       };
     });
 
-    const { x, y, width, height } = layer.cropSize || {
-      x: 0,
-      y: 0,
-      width: layer.naturalWidth,
-      height: layer.naturalHeight,
-    };
-    const scaleX = layer.width / width;
-    const scaleY = layer.height / height;
-
     imgUI.width = layer.width;
     imgUI.height = layer.height;
     imgUI.x = layer.width / 2;
     imgUI.y = layer.height / 2;
 
-    // 设置宽高
     imgBox.width = layer.width;
     imgBox.height = layer.height;
 
-    // 翻转
     if (layer.flipx) {
       imgUI.scaleX = -1;
     } else {
@@ -140,7 +415,6 @@ export default function ImageComp(props: LayerProps) {
       imgUI.scaleY = 1;
     }
 
-    //圆角
     imgUI.cornerRadius = layer.cornerRadius ? [...layer.cornerRadius] : undefined;
   }, [
     layer.width,
@@ -155,13 +429,32 @@ export default function ImageComp(props: LayerProps) {
   ]);
 
   useEffect(() => {
+    imgBox.on(PointerEvent.DOWN, handlePointerDown);
+    imgBox.on(PointerEvent.MOVE, handlePointerMove);
+    imgBox.on(PointerEvent.UP, handlePointerUp);
+    
+    return () => {
+      imgBox.off(PointerEvent.DOWN, handlePointerDown);
+      imgBox.off(PointerEvent.MOVE, handlePointerMove);
+      imgBox.off(PointerEvent.UP, handlePointerUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (editor.mosaicToolActive && editor.selectedElementIds[0] === layer.id) {
+      imgBox.cursor = 'crosshair';
+    } else {
+      imgBox.cursor = 'default';
+    }
+  }, [editor.mosaicToolActive, editor.selectedElementIds]);
+
+  useEffect(() => {
     props.store.controlScaleFuns[layer.id] = () => {
       imgUI.width = layer.width;
       imgUI.height = layer.height;
       imgUI.x = layer.width / 2;
       imgUI.y = layer.height / 2;
 
-      // 裁剪
       const { x, y, width, height } = layer.cropSize || {
         x: 0,
         y: 0,
@@ -183,9 +476,10 @@ export default function ImageComp(props: LayerProps) {
     return () => {
       delete props.store.controlScaleFuns[layer.id];
       imgBox.remove();
-      // imgBox.destroy();
     };
   }, []);
 
   return null;
 }
+
+export default observer(ImageComp);

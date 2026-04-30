@@ -85,6 +85,19 @@ export interface BaseLayer {
  * 图层：图片、文本、形状&线条、组、二维码、图表、表格、代码、容器
  */
 
+export interface MosaicPoint {
+  x: number;
+  y: number;
+}
+
+export interface MosaicPath {
+  id: string;
+  points: MosaicPoint[];
+  brushSize: number;
+  blockSize: number;
+  isErase: boolean;
+}
+
 // 图片
 export interface ImageLayer extends BaseLayer {
   type: 'image';
@@ -100,6 +113,12 @@ export interface ImageLayer extends BaseLayer {
   svgColorType?: 'one' | 'more'; // 单色，多色
   url: string; // 图片链接
   cornerRadius: [number, number, number, number]; // 圆角
+  // 马赛克相关
+  mosaicPaths: MosaicPath[];
+  mosaicBrushSize: number;
+  mosaicBlockSize: number;
+  mosaicEnabled: boolean;
+  originalImageData?: string;
 }
 
 // 文本
