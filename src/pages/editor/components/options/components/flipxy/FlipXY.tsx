@@ -17,7 +17,6 @@ import {
   Copy,
   PreviewCloseOne,
   Cutting,
-  Magic,
 } from '@icon-park/react';
 import CropperImage from './CropperImage';
 import SmartCrop from '../smart-crop';
