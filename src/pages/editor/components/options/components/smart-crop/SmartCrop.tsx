@@ -7,12 +7,11 @@ import 'cropperjs/dist/cropper.css';
 import styles from './styles.module.less';
 import { Modal, Button, Tooltip, Spin } from '@douyinfe/semi-ui';
 import {
-  Scissor,
+  Cutting,
   Left,
   Right,
-  Refresh,
-  ZoomIn,
-  ZoomOut,
+  Plus,
+  Down,
 } from '@icon-park/react';
 import classNames from 'classnames';
 
@@ -616,7 +615,7 @@ function SmartCrop(props: IProps) {
             padding: '4px',
           }}
         >
-          <Scissor size={20} color="var(--theme-icon)" />
+          <Cutting size={20} color="var(--theme-icon)" />
         </a>
       </Tooltip>
 
@@ -624,7 +623,7 @@ function SmartCrop(props: IProps) {
         width={950}
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Scissor size={20} color="var(--semi-color-primary)" />
+            <Cutting size={20} color="var(--semi-color-primary)" />
             <span>智能裁剪</span>
             {detectionResult && detectionResult.faces.length > 0 && (
               <span
@@ -688,14 +687,14 @@ function SmartCrop(props: IProps) {
                   <span className={styles.controlLabel}>缩放</span>
                   <Button
                     className={styles.controlBtn}
-                    icon={<ZoomOut size={16} />}
+                    icon={<Down size={16} />}
                     onClick={() => handleZoom(-0.1)}
                   >
                     缩小
                   </Button>
                   <Button
                     className={styles.controlBtn}
-                    icon={<ZoomIn size={16} />}
+                    icon={<Plus size={16} />}
                     onClick={() => handleZoom(0.1)}
                   >
                     放大
@@ -705,7 +704,7 @@ function SmartCrop(props: IProps) {
                 <div className={styles.controlItem}>
                   <Button
                     className={styles.controlBtn}
-                    icon={<Refresh size={16} />}
+                    icon={<Cutting size={16} />}
                     onClick={handleReset}
                   >
                     重置
@@ -717,7 +716,7 @@ function SmartCrop(props: IProps) {
                     className={classNames(styles.controlBtn, {
                       [styles.active]: smartCropEnabled,
                     })}
-                    icon={<Refresh size={16} />}
+                    icon={<Cutting size={16} />}
                     onClick={() => {
                       setSmartCropEnabled(!smartCropEnabled);
                       if (!smartCropEnabled && detectionResult) {
@@ -749,7 +748,7 @@ function SmartCrop(props: IProps) {
 
               {smartCropEnabled && detectionResult && !isAnalyzing && (
                 <div className={styles.smartIndicator}>
-                  <Scissor size={14} />
+                  <Cutting size={14} />
                   智能定位已启用
                 </div>
               )}
@@ -885,7 +884,7 @@ function SmartCrop(props: IProps) {
                 onClick={handleConfirm}
                 type="primary"
                 size="large"
-                icon={<Scissor size={18} />}
+                icon={<Cutting size={18} />}
               >
                 确认裁剪
               </Button>
