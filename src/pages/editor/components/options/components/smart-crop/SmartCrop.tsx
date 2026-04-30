@@ -5,16 +5,14 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import Cropper, { ReactCropperElement, CropperProps } from 'react-cropper';
 import 'cropperjs/dist/cropper.css';
 import styles from './styles.module.less';
-import { Modal, Button, Tooltip, Slider, InputNumber, Spin } from '@douyinfe/semi-ui';
+import { Modal, Button, Tooltip, Spin } from '@douyinfe/semi-ui';
 import {
   Scissor,
-  RotateLeft,
-  RotateRight,
+  Left,
+  Right,
   Refresh,
   ZoomIn,
   ZoomOut,
-  Move,
-  Magic,
 } from '@icon-park/react';
 import classNames from 'classnames';
 
@@ -626,7 +624,7 @@ function SmartCrop(props: IProps) {
         width={950}
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Magic size={20} color="var(--semi-color-primary)" />
+            <Scissor size={20} color="var(--semi-color-primary)" />
             <span>智能裁剪</span>
             {detectionResult && detectionResult.faces.length > 0 && (
               <span
@@ -672,14 +670,14 @@ function SmartCrop(props: IProps) {
                   <span className={styles.controlLabel}>旋转</span>
                   <Button
                     className={styles.controlBtn}
-                    icon={<RotateLeft size={16} />}
+                    icon={<Left size={16} />}
                     onClick={() => handleRotate(-90)}
                   >
                     -90°
                   </Button>
                   <Button
                     className={styles.controlBtn}
-                    icon={<RotateRight size={16} />}
+                    icon={<Right size={16} />}
                     onClick={() => handleRotate(90)}
                   >
                     +90°
@@ -719,7 +717,7 @@ function SmartCrop(props: IProps) {
                     className={classNames(styles.controlBtn, {
                       [styles.active]: smartCropEnabled,
                     })}
-                    icon={<Magic size={16} />}
+                    icon={<Refresh size={16} />}
                     onClick={() => {
                       setSmartCropEnabled(!smartCropEnabled);
                       if (!smartCropEnabled && detectionResult) {
@@ -751,7 +749,7 @@ function SmartCrop(props: IProps) {
 
               {smartCropEnabled && detectionResult && !isAnalyzing && (
                 <div className={styles.smartIndicator}>
-                  <Magic size={14} />
+                  <Scissor size={14} />
                   智能定位已启用
                 </div>
               )}
