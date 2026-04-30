@@ -1,6 +1,6 @@
 import { IBlendMode, IShadowEffect } from '@leafer-ui/interface';
 import { util } from '@utils/index';
-import { ImageLayer } from '../types/data';
+import { ImageLayer, MosaicPoint, MosaicPath } from '../types/data';
 
 export class ImageData implements ImageLayer {
   type: 'image' = 'image';
@@ -34,8 +34,18 @@ export class ImageData implements ImageLayer {
   _unKeepRatio?: boolean;
   _ratio?: number;
   extend?: any;
+  
+  mosaicPaths: MosaicPath[] = [];
+  mosaicBrushSize: number = 20;
+  mosaicBlockSize: number = 10;
+  mosaicEnabled: boolean = false;
+  originalImageData?: string;
 
   constructor(params: Partial<ImageLayer> = {}) {
     Object.assign(this, params);
+    if (!this.mosaicPaths) this.mosaicPaths = [];
+    if (!this.mosaicBrushSize) this.mosaicBrushSize = 20;
+    if (!this.mosaicBlockSize) this.mosaicBlockSize = 10;
+    if (this.mosaicEnabled === undefined) this.mosaicEnabled = false;
   }
 }

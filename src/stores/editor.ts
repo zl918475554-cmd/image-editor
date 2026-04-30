@@ -37,6 +37,20 @@ class Editor {
   // 图片裁剪开关
   @observable cropper: boolean = false;
 
+  // 马赛克工具状态
+  @observable mosaicToolActive: boolean = false;
+  @observable mosaicEraseMode: boolean = false;
+
+  @action
+  setMosaicToolActive = (active: boolean) => {
+    this.mosaicToolActive = active;
+  };
+
+  @action
+  setMosaicEraseMode = (isErase: boolean) => {
+    this.mosaicEraseMode = isErase;
+  };
+
   // 最后一次更新的数据
   public lastUpdateAppData: any = '';
 

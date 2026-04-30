@@ -13,6 +13,7 @@ import {
   SvgColors,
   Radius,
   Border,
+  Mosaic,
 } from '../components';
 import { Tabs, TabPane } from '@douyinfe/semi-ui';
 import { useState } from 'react';
@@ -32,15 +33,14 @@ function ImageOptions(props: IProps) {
     >
       <TabPane tab="元素设置" itemKey="basic">
         <div className={'scroll scrollBox'}>
+          <Mosaic />
           <AiImg />
           <FlipXY />
           <SvgColors />
           <Opacity />
-          {/* <Blur /> */}
           <Shadow />
           <Border />
           <Radius />
-          {/* <Align /> */}
           <Position />
           <Size />
           <Rotation />
