@@ -190,10 +190,10 @@ function ContextMenu(props: IProps) {
     let replaceCount = 0;
     const flags = matchCase ? 'g' : 'gi';
     const searchPattern = matchWholeWord ? `\\b${findText}\\b` : findText;
+    const regex = new RegExp(searchPattern, flags);
 
     textLayers.forEach(layer => {
-      if (layer.text && layer.text.includes(findText)) {
-        const regex = new RegExp(searchPattern, flags);
+      if (layer.text) {
         if (regex.test(layer.text)) {
           layer.text = layer.text.replace(regex, replaceText);
           layer._dirty = util.randomID();
@@ -296,16 +296,17 @@ function ContextMenu(props: IProps) {
   let ungroup = null;
   let replaceImageItem = null;
 
-  const layersToUse = contextMenuLayers.length > 0 ? contextMenuLayers : editor.getElementDataByIds([...editor.selectedElementIds]);
+  const selectedLayers = editor.getElementDataByIds([...editor.selectedElementIds]);
+  const layersForMenu = selectedLayers.length > 0 ? selectedLayers : contextMenuLayers;
 
-  if (layersToUse.length > 1) {
+  if (layersForMenu.length > 1) {
     group = {
       id: 'group',
       name: '组合',
       extra: 'Ctrl + G',
     };
-  } else if (layersToUse.length === 1) {
-    const layer = layersToUse[0];
+  } else if (layersForMenu.length === 1) {
+    const layer = layersForMenu[0];
     if (layer.type === 'group') {
       ungroup = {
         id: 'ungroup',

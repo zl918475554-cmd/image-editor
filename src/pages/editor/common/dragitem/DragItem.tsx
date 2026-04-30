@@ -21,97 +21,105 @@ export default function DragItem(props: IProps) {
       return null;
     }
 
-    const getWorldPosition = (
-      layer: BaseLayer,
-      parentLayers: BaseLayer[]
-    ): { x: number; y: number; rotation: number } => {
-      let worldX = layer.x;
-      let worldY = layer.y;
-      let totalRotation = layer.rotation || 0;
+    const layers = editor.pageData.layers;
 
-      for (let i = parentLayers.length - 1; i >= 0; i--) {
-        const parent = parentLayers[i];
-        const parentRotation = parent.rotation || 0;
-        const rad = (parentRotation * Math.PI) / 180;
-        const cos = Math.cos(rad);
-        const sin = Math.sin(rad);
+    const isPointInRect = (
+      px: number, py: number,
+      cx: number, cy: number,
+      w: number, h: number,
+      angle: number
+    ): boolean => {
+      const rad = (-angle * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
 
-        const rotatedX = worldX * cos - worldY * sin;
-        const rotatedY = worldX * sin + worldY * cos;
+      const dx = px - cx;
+      const dy = py - cy;
 
-        worldX = rotatedX + parent.x;
-        worldY = rotatedY + parent.y;
-        totalRotation += parentRotation;
-      }
+      const localX = dx * cos - dy * sin;
+      const localY = dx * sin + dy * cos;
 
-      return { x: worldX, y: worldY, rotation: totalRotation };
+      return (
+        localX >= -w / 2 &&
+        localX <= w / 2 &&
+        localY >= -h / 2 &&
+        localY <= h / 2
+      );
     };
 
-    const findInLayers = (
-      layers: BaseLayer[],
-      parentLayers: BaseLayer[] = []
-    ): ImageLayer | null => {
-      for (let i = layers.length - 1; i >= 0; i--) {
-        const layer = layers[i];
-        if (!layer || layer._hide || layer._lock) continue;
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const layer = layers[i];
+      if (!layer || layer._hide || layer._lock) continue;
 
-        if (layer.type === 'image') {
-          const imgLayer = layer as ImageLayer;
-          const { x: layerX, y: layerY, width, height, rotation: layerRotation } = imgLayer;
+      if (layer.type === 'image') {
+        const imgLayer = layer as ImageLayer;
+        const { x: layerX, y: layerY, width, height, rotation } = imgLayer;
 
-          const { x: worldX, y: worldY, rotation: worldRotation } = getWorldPosition(
-            imgLayer,
-            parentLayers
-          );
+        console.log('拖拽碰撞检测 - 顶层图片:', {
+          mouseX: x,
+          mouseY: y,
+          layerX,
+          layerY,
+          width,
+          height,
+          rotation,
+        });
 
-          const isPointInRect = (
-            px: number, py: number,
-            cx: number, cy: number,
-            w: number, h: number,
-            angle: number
-          ): boolean => {
-            const rad = (-angle * Math.PI) / 180;
+        if (isPointInRect(x, y, layerX, layerY, width, height, rotation || 0)) {
+          return imgLayer;
+        }
+      }
+
+      if (layer.type === 'group' && (layer as GroupLayer).childs) {
+        const childs = (layer as GroupLayer).childs;
+        for (let j = childs.length - 1; j >= 0; j--) {
+          const child = childs[j];
+          if (!child || child._hide || child._lock) continue;
+
+          if (child.type === 'image') {
+            const imgLayer = child as ImageLayer;
+            const groupX = layer.x;
+            const groupY = layer.y;
+            const groupRotation = layer.rotation || 0;
+
+            const relativeX = imgLayer.x;
+            const relativeY = imgLayer.y;
+
+            const rad = (groupRotation * Math.PI) / 180;
             const cos = Math.cos(rad);
             const sin = Math.sin(rad);
 
-            const dx = px - cx;
-            const dy = py - cy;
+            const rotatedX = relativeX * cos - relativeY * sin;
+            const rotatedY = relativeX * sin + relativeY * cos;
 
-            const localX = dx * cos - dy * sin;
-            const localY = dx * sin + dy * cos;
+            const worldX = rotatedX + groupX;
+            const worldY = rotatedY + groupY;
+            const worldRotation = (imgLayer.rotation || 0) + groupRotation;
 
-            return (
-              localX >= -w / 2 &&
-              localX <= w / 2 &&
-              localY >= -h / 2 &&
-              localY <= h / 2
-            );
-          };
+            console.log('拖拽碰撞检测 - 组内图片:', {
+              mouseX: x,
+              mouseY: y,
+              groupX,
+              groupY,
+              groupRotation,
+              relativeX,
+              relativeY,
+              worldX,
+              worldY,
+              worldRotation,
+              width: imgLayer.width,
+              height: imgLayer.height,
+            });
 
-          console.log('拖拽碰撞检测:', {
-            mouseX: x,
-            mouseY: y,
-            layerX: worldX,
-            layerY: worldY,
-            width,
-            height,
-            rotation: worldRotation,
-          });
-
-          if (isPointInRect(x, y, worldX, worldY, width, height, worldRotation || 0)) {
-            return imgLayer;
+            if (isPointInRect(x, y, worldX, worldY, imgLayer.width, imgLayer.height, worldRotation || 0)) {
+              return imgLayer;
+            }
           }
         }
-
-        if ((layer as GroupLayer).childs && (layer as GroupLayer).childs.length > 0) {
-          const found = findInLayers((layer as GroupLayer).childs, [...parentLayers, layer]);
-          if (found) return found;
-        }
       }
-      return null;
-    };
+    }
 
-    return findInLayers(editor.pageData.layers);
+    return null;
   };
 
   const replaceImageLayer = async (
